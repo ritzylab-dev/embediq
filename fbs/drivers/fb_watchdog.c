@@ -228,8 +228,9 @@ static void monitor_scan(void)
     for (uint8_t i = 0u; i < g_slot_count; i++) {
         if (!g_slots[i].active) continue;
 
-        /* Unsigned subtraction is wrap-correct while the true gap is below
-         * UINT32_MAX / 2 ms — the supported timeout range (embediq_wdg.h). */
+        /* Unsigned subtraction gives the true elapsed time for any gap shorter
+         * than one full wrap of the 32-bit millisecond clock; the supported
+         * timeout range keeps every deadline well inside it (embediq_wdg.h). */
         uint32_t elapsed_ms = now - g_slots[i].last_checkin_ms;
 
         if (elapsed_ms > g_slots[i].timeout_ms) {

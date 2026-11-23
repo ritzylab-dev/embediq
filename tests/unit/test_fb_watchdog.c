@@ -1099,13 +1099,16 @@ static void test_checkin_racing_preparation(void)
     uint32_t a_ok  = embediq_osal_atomic32_load(&g_race_done_ok);
     uint32_t a_mon = wdg__monitor_starts();
 
-    /* Ready, not registered: the worker is parked between calls. */
+    /* Ready, not registered: the worker is parked between calls.
+     * The ring keeps the last EMBEDIQ_OBS_RING_DEPTH events; the worker's
+     * refused calls can fill it, so the ring is cleared while the worker is
+     * parked and the count below is absolute. */
     bool booted = embediq_engine_boot() == 0;
     embediq_osal_atomic32_store(&g_race_park, 1u);
     bool parked = wait_flag(&g_race_parked, FAULT_DEADLINE_MS);
-    uint32_t nr_before = fault_events(EMBEDIQ_FAULT_WDG_NOT_REGISTERED, a_ep, 0, ANY);
+    obs__reset();
     embediq_err_t b_rc = embediq_wdg_checkin(p.a);
-    uint32_t nr_after  = fault_events(EMBEDIQ_FAULT_WDG_NOT_REGISTERED, a_ep, 0, ANY);
+    uint32_t nr = fault_events(EMBEDIQ_FAULT_WDG_NOT_REGISTERED, a_ep, 0, ANY);
     embediq_osal_atomic32_store(&g_race_park, 0u);
 
     /* Registered: every check below follows the register's return. */
@@ -1128,7 +1131,7 @@ static void test_checkin_racing_preparation(void)
     ASSERT(a_ok == 0u && a_mon == 0u,
            "unready: every call completed before boot returned ERR and created nothing");
     ASSERT(booted && parked, "boot returns 0; the worker is parked between calls");
-    ASSERT(b_rc == EMBEDIQ_ERR && nr_after - nr_before == 1u,
+    ASSERT(b_rc == EMBEDIQ_ERR && nr == 1u,
            "ready, not registered: check-in returns ERR with one NOT_REGISTERED event");
     ASSERT(reg_rc == EMBEDIQ_OK, "register returns OK");
     ASSERT(c_rc == EMBEDIQ_OK, "after register returned: check-in returns OK");
